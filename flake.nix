@@ -9,6 +9,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     crane.url = "github:ipetkov/crane";
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -39,7 +43,7 @@
           "x86_64-linux"
         ];
 
-        imports = lib.optional (builtins.pathExists ./tests) ./tests;
+        imports = [ flakeModules.treefmt ] ++ lib.optional (builtins.pathExists ./tests) ./tests;
 
         flake = { inherit flakeModules; };
 
