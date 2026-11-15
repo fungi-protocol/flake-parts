@@ -1,0 +1,11 @@
+diff --git a/.github/workflows/sample-ci.yml b/.github/workflows/sample-ci.yml
+--- a/.github/workflows/sample-ci.yml
++++ b/.github/workflows/sample-ci.yml
+@@ -9,7 +9,6 @@ permissions:
+   code-quality: write
+ jobs:
+   checks:
+-    runs-on: ubuntu-latest
+     env:
+       BASE_SHA: ${{ github.event.pull_request.base.sha }}
+     steps:

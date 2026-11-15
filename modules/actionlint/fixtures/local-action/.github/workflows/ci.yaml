@@ -1,0 +1,12 @@
+# Passes an input that the local action ./actions/probe does not declare, so
+# the check fails only if actionlint can find and read that action's file.
+name: Local action
+on: push
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./actions/probe
+        with:
+          unexpected-input: value

@@ -1,0 +1,8 @@
+# Runs on custom-runner, which only ../actionlint.yaml declares.
+name: checks
+on: push
+jobs:
+  checks:
+    runs-on: custom-runner
+    steps:
+      - run: echo checked
