@@ -1,0 +1,52 @@
+diff --git a/crates/app/Cargo.toml b/crates/app/Cargo.toml
+index f0666e3..2485d6d 100644
+--- a/crates/app/Cargo.toml
++++ b/crates/app/Cargo.toml
+@@ -5,3 +5,6 @@ version.workspace = true
+ 
+ [dependencies]
+ fixture-base = { path = "../base" }
++
++[dev-dependencies]
++fixture-base = { path = "../base", features = ["extra"] }
+diff --git a/crates/app/src/lib.rs b/crates/app/src/lib.rs
+index 22b0d01..9617495 100644
+--- a/crates/app/src/lib.rs
++++ b/crates/app/src/lib.rs
+@@ -6,7 +6,7 @@
+ /// assert_eq!(fixture_app::double(21), 42);
+ /// ```
+ pub fn double(x: u32) -> u32 {
+-    fixture_base::add(x, x)
++    fixture_base::add3(x, x, 0)
+ }
+ 
+ #[cfg(test)]
+diff --git a/crates/base/Cargo.toml b/crates/base/Cargo.toml
+index ba849b0..0fab41a 100644
+--- a/crates/base/Cargo.toml
++++ b/crates/base/Cargo.toml
+@@ -4,3 +4,6 @@ edition.workspace = true
+ version.workspace = true
+ 
+ [dependencies]
++
++[features]
++extra = []
+diff --git a/crates/base/src/lib.rs b/crates/base/src/lib.rs
+index d464ce4..a03bfcd 100644
+--- a/crates/base/src/lib.rs
++++ b/crates/base/src/lib.rs
+@@ -9,6 +9,12 @@ pub fn add(a: u32, b: u32) -> u32 {
+     a + b
+ }
+ 
++/// Adds three numbers.
++#[cfg(feature = "extra")]
++pub fn add3(a: u32, b: u32, c: u32) -> u32 {
++    a + b + c
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
