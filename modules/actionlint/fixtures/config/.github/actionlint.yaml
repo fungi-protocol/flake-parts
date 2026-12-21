@@ -1,0 +1,4 @@
+# Declares the runner that workflows/ci.yml uses, which actionlint would
+# otherwise reject as unknown.
+self-hosted-runner:
+  labels: [custom-runner]
