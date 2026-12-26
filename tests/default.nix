@@ -1,20 +1,14 @@
-# The fixture is a small Rust workspace in tests/fixture. The test flake
-# imports all exported modules plus test.nix from module and package
-# directories. It exposes the resulting checks as fixture-<name>.
+# Runs the tests of every module and package. A test is one of these files, next
+# to the module or package:
 #
-# In test.nix, use the perSystem fixture argument to patch the source and
-# verify that a check fails with the expected exit code and log message.
-# Apply patches during builds so evaluation needs no build results.
+# - test.nix defines checks to build. They use the small Rust workspace in
+#   tests/fixture, and are named `fixture-<name>`.
+# - eval-test.nix returns tests such as `testName = { expr; expected; }`, which
+#   are only evaluated. `expr` is evaluated in full, so compare plain values and
+#   not derivations.
 #
-# An eval-test.nix beside a module or package returns tests in the form
-# { testNAME = { expr; expected; }; }. Compare plain values: the runner
-# fully evaluates expr. Errors and names without the "test" prefix fail.
-# Each file gets an eval-tests-<part> check. tests/eval-test.nix tests
-# the harness and checks that each module works imported alone.
-#
-# If a module needs configuration to produce checks, put the minimum
-# configuration in modules/NAME/test-config.nix, for the tests that import
-# each module alone.
+# A module that defines no checks until it is configured also needs a
+# test-config.nix with the smallest configuration that works.
 {
   config,
   inputs,
@@ -22,8 +16,8 @@
   ...
 }:
 let
-  # Retain the path's source accessor during evaluation (including lazy
-  # flake inputs). Coercion into a derivation copies only this directory.
+  # A path and not a string, so that a build copies only this folder and not the
+  # whole repository.
   fixtureSelf = {
     outPath = ./fixture;
   };
@@ -36,11 +30,8 @@ let
     };
   };
 
-  # modules/NAME/test.nix and packages/NAME/test.nix
   testModuleFiles = lib.attrValues (partFiles "test.nix");
 
-  # modules/NAME/test-config.nix: the minimal configuration with which
-  # module NAME defines its checks when it is imported alone.
   testConfig =
     name:
     let
@@ -63,8 +54,8 @@ let
             # The fixture source path.
             src = self.outPath;
 
-            # `src` with git-diff style patches (paths relative to the
-            # fixture root) applied with `patch -p1`.
+            # `src` with these patches applied. Paths in a patch start at the
+            # root of the fixture, as in `a/Cargo.toml`.
             patched =
               patches:
               pkgs.applyPatches {
@@ -101,8 +92,8 @@ let
                 inherit exitCode logEntries;
               };
 
-            # This flake's packages and modules, and `evalFlake` (below)
-            # narrowed to this system, for testing a separate consumer.
+            # For tests that make up their own flake: the packages and modules
+            # of this repository, and `evalFlake` for the current system.
             packages = config.allSystems.${system}.packages;
             flakeModules = config.flake.flakeModules;
             evalPerSystem = args: (evalFlake args).allSystems.${system};
@@ -110,23 +101,30 @@ let
         };
     };
 
-  # Outputs of another flake over the fixture (or `self`, a path or an
-  # attribute set with `outPath`). It imports `modules`, every flake module
-  # unless `allFlakeModules = false`, and the test modules if `testModules`.
+  # Returns the outputs of a flake that is made up for a test.
   evalFlake =
     {
+      # Modules that the flake imports.
       modules ? [ ],
+      # Source of the flake: a path, or an attribute set with `outPath`.
       self ? fixtureSelf,
+      # Also import every module of this repository.
       allFlakeModules ? true,
+      # Also import every test.nix.
       testModules ? false,
+      # Flake inputs to add to the inputs of this repository.
+      extraInputs ? { },
     }:
+    let
+      flakeInputs = inputs // extraInputs;
+    in
     inputs.flake-parts.lib.mkFlake
       {
-        inputs = inputs // {
+        inputs = flakeInputs // {
           # A flake's `self` has its inputs, which flake-parts reads for
           # `inputs'` and its default `pkgs`.
           self = (if builtins.isAttrs self then self else { outPath = self; }) // {
-            inherit inputs;
+            inputs = flakeInputs;
           };
         };
       }
