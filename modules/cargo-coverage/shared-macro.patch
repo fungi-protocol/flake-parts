@@ -1,0 +1,50 @@
+diff --git a/nested/Cargo.lock b/nested/Cargo.lock
+--- a/nested/Cargo.lock
++++ b/nested/Cargo.lock
+@@ -5,3 +5,10 @@ version = 4
+ [[package]]
+ name = "fixture-nested"
+ version = "0.2.0"
++dependencies = [
++ "fixture-root",
++]
++
++[[package]]
++name = "fixture-root"
++version = "0.1.0"
+diff --git a/nested/Cargo.toml b/nested/Cargo.toml
+--- a/nested/Cargo.toml
++++ b/nested/Cargo.toml
+@@ -3,4 +3,7 @@ name = "fixture-nested"
+ version = "0.2.0"
+ edition = "2024"
+ 
++[dependencies]
++fixture-root = { path = ".." }
++
+ [workspace]
+diff --git a/nested/src/lib.rs b/nested/src/lib.rs
+--- a/nested/src/lib.rs
++++ b/nested/src/lib.rs
+@@ -1,3 +1,5 @@
++fixture_root::define_seven!();
++
+ pub fn value() -> u8 {
+     42
+ }
+diff --git a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,3 +1,12 @@
++#[macro_export]
++macro_rules! define_seven {
++    () => {
++        pub fn seven() -> u8 {
++            7
++        }
++    };
++}
++
+ pub fn value() -> u8 {
+     42
+ }

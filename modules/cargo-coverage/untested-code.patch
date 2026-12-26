@@ -1,0 +1,15 @@
+diff --git a/crates/base/src/lib.rs b/crates/base/src/lib.rs
+--- a/crates/base/src/lib.rs
++++ b/crates/base/src/lib.rs
+@@ -9,6 +9,11 @@ pub fn add(a: u32, b: u32) -> u32 {
+     a + b
+ }
+ 
++/// Multiplies two numbers.
++pub fn multiply(a: u32, b: u32) -> u32 {
++    a * b
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
