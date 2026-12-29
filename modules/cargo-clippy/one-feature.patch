@@ -1,0 +1,28 @@
+diff --git a/crates/app/Cargo.toml b/crates/app/Cargo.toml
+index f0666e3..ec26047 100644
+--- a/crates/app/Cargo.toml
++++ b/crates/app/Cargo.toml
+@@ -4,4 +4,7 @@ edition.workspace = true
+ version.workspace = true
+ 
+ [dependencies]
+-fixture-base = { path = "../base" }
++fixture-base = { path = "../base", optional = true }
++
++[features]
++other = []
+diff --git a/crates/app/src/lib.rs b/crates/app/src/lib.rs
+index 22b0d01..0674d33 100644
+--- a/crates/app/src/lib.rs
++++ b/crates/app/src/lib.rs
+@@ -6,7 +6,9 @@
+ /// assert_eq!(fixture_app::double(21), 42);
+ /// ```
+ pub fn double(x: u32) -> u32 {
+-    fixture_base::add(x, x)
++    #[cfg(all(feature = "fixture-base", not(feature = "other")))]
++    let x = x.clone();
++    x + x
+ }
+ 
+ #[cfg(test)]
