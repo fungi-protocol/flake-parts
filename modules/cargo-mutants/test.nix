@@ -22,6 +22,14 @@
         ];
       };
 
+      # The patch removes all the tests, so the check must fail.
+      checks.cargo-mutants-rejects-code-without-tests = fixture.rejects {
+        check = config.checks.mutants;
+        patches = [ ./no-tests.patch ];
+        exitCode = 2;
+        logEntries = [ "6 missed" ];
+      };
+
       # The patch lets a change in `add` go unnoticed, but the diff covers only
       # `double`. The check passes because it does not test `add`.
       checks.cargo-mutants-tests-only-the-diff =
