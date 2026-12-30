@@ -1,0 +1,24 @@
+diff --git a/crates/base/Cargo.toml b/crates/base/Cargo.toml
+--- a/crates/base/Cargo.toml
++++ b/crates/base/Cargo.toml
+@@ -4,3 +4,6 @@ edition.workspace = true
+ version.workspace = true
+ 
+ [dependencies]
++
++[features]
++extra = []
+diff --git a/crates/base/src/lib.rs b/crates/base/src/lib.rs
+--- a/crates/base/src/lib.rs
++++ b/crates/base/src/lib.rs
+@@ -9,6 +9,10 @@ pub fn add(a: u32, b: u32) -> u32 {
+     a + b
+ }
+ 
++/// Does the same as [`missing`].
++#[cfg(feature = "extra")]
++pub fn extra() {}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
