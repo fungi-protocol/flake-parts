@@ -43,7 +43,11 @@
           "x86_64-linux"
         ];
 
-        imports = [ flakeModules.treefmt ] ++ lib.optional (builtins.pathExists ./tests) ./tests;
+        imports = [
+          flakeModules.actionlint
+          flakeModules.treefmt
+        ]
+        ++ lib.optional (builtins.pathExists ./tests) ./tests;
 
         flake = { inherit flakeModules; };
 
