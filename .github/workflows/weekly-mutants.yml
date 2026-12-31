@@ -1,0 +1,132 @@
+# A shared workflow for repositories that use the cargo-mutants module. It runs
+# their `mutants` checks on all the code, and opens an issue in the repository if
+# the tests miss a change. While that issue is open, later runs update its list
+# and add a comment if the list is different. The first run that passes closes the
+# issue.
+#
+# To run it every week, add this file to the repository as
+# `.github/workflows/weekly-mutants.yml`:
+#
+#   name: Weekly mutants
+#   on:
+#     schedule:
+#       - cron: "23 5 * * 0" # Sundays at 05:23 UTC
+#     workflow_dispatch:
+#   permissions:
+#     contents: read
+#     issues: write
+#   jobs:
+#     mutants:
+#       uses: fungi-protocol/flake-parts/.github/workflows/weekly-mutants.yml@<commit>
+name: Weekly mutants
+on:
+  workflow_call:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  mutants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # If two runs overlapped, each could open an issue.
+    concurrency: weekly-mutants
+    defaults:
+      run:
+        shell: bash # Makes a step fail if any command in a pipeline fails.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544
+      - uses: Mic92/hestia@3810628b712e04690a9b526954d6036ed3240410 # v3.2.0
+        with:
+          version: v3.2.0
+          # Do not upload paths that cache.nixos.org already serves.
+          upstream-cache-filter: true
+      - name: Run the mutants checks
+        id: mutants
+        run: |
+          flake=".?shallow=1#checks.x86_64-linux"
+          # A repository has one check for each workspace, such as `app-mutants`.
+          checks=$(nix eval --raw --no-update-lock-file "$flake" --apply '
+            checks: toString (builtins.filter
+              (name: builtins.match ".*mutants" name != null)
+              (builtins.attrNames checks))
+          ')
+          if [ -z "$checks" ]; then
+            echo "This repository has no mutants check."
+            exit 1
+          fi
+          result=0
+          complete=true
+          for check in $checks; do
+            if ! nix build --no-link --no-update-lock-file --print-build-logs "$flake.$check" 2>&1 |
+              tee "$RUNNER_TEMP/build.log"; then
+              result=1
+              # A check can also fail for another reason, such as a build error.
+              # What its tests miss is then unknown.
+              grep '^[^ ]*> MISSED ' "$RUNNER_TEMP/build.log" >> "$RUNNER_TEMP/missed.log" ||
+                complete=false
+            fi
+          done
+          echo "complete=$complete" >> "$GITHUB_OUTPUT"
+          exit $result
+      - name: Report the missed changes in an issue
+        # Without the results of every check, the list would be incomplete.
+        if: failure() && steps.mutants.outputs.complete == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cd "$RUNNER_TEMP"
+          # Leave out the test times, such as "in 2s build + 1s test", because
+          # they are different in each run.
+          sed -n 's/ in [0-9]*[smhd] build .*//; s/^\([^ ]*>\) MISSED */\1 /p' missed.log |
+            sort -u > missed.txt
+          title="Missed mutants"
+          # List at most 100 changes, because GitHub limits the length of an issue.
+          head -n 100 missed.txt > list.txt
+          cat > issue.md <<END
+          The tests still pass after each of these changes to the code:
+          ~~~
+          $(cat list.txt)
+          ~~~
+          Total: $(wc -l < missed.txt). The full list is in the [log]($RUN_URL).
+          END
+          issue=$(gh issue list --app github-actions --search "in:title \"$title\"" \
+            --json number --jq '.[0].number // empty')
+          if [ -z "$issue" ]; then
+            gh issue create --title "$title" --body-file issue.md
+            exit 0
+          fi
+          # GitHub does not notify anyone when the text of an issue changes, so
+          # also add a comment if the list is different from the one in the issue.
+          gh issue view "$issue" --json body --jq .body | tr -d '\r' |
+            awk '/^~~~$/ { inList = !inList; next } inList' | sort -u > old-list.txt
+          new=$(comm -13 old-list.txt list.txt)
+          fixed=$(comm -23 old-list.txt missed.txt)
+          if [ -n "$new$fixed" ]; then
+            gh issue comment "$issue" --body-file - <<END
+          The [latest run]($RUN_URL) found a different list of missed changes.
+
+          New:
+          ~~~
+          ${new:-none}
+          ~~~
+          No longer missed:
+          ~~~
+          ${fixed:-none}
+          ~~~
+          END
+          fi
+          gh issue edit "$issue" --body-file issue.md
+      - name: Close the issue if nothing is missed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue list --app github-actions --search 'in:title "Missed mutants"' \
+            --json number --jq '.[].number' |
+            xargs -r -I{} gh issue close {} --comment "The [latest run]($RUN_URL) missed nothing."
