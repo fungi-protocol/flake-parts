@@ -1,0 +1,6 @@
+# Makes nextest save a record of each test run.
+[experimental]
+record = true
+
+[record]
+enabled = true
