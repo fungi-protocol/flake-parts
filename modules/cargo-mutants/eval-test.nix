@@ -41,6 +41,11 @@ in
     ];
   };
 
+  testRunsAfterTheTests = {
+    expr = lib.hasInfix "-nextest" (mutantsCheck { }).passedTests.name;
+    expected = true;
+  };
+
   testKeepsNativeBuildInputs = {
     expr =
       builtins.elem pkgs.pkg-config
